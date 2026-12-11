@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!--
+  index.html — the page itself: the structure of everything you see.
+  style.css makes it look good, app.js makes it work.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FilmVault</title>
+  <meta name="description" content="FilmVault: a personal vault for the movies you want to watch and the ones you have.">
+
+  <!-- Fonts from Google Fonts: Inter for everything, Bebas Neue for the FilmVault logo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Dark mode is the default. If you switched to light mode before, that choice is remembered.
+       This runs BEFORE the page draws, so it never flashes the wrong colors. -->
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('filmvault.theme'); } catch (e) {}
+      document.documentElement.dataset.theme = saved || 'dark';
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ===== Header: logo, tabs, theme switch ===== -->
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="logo" href="#discover">Film<span>Vault</span></a>
+
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" class="tab is-active" id="tab-discover" data-view="discover" aria-current="page">
+          Discover
+        </button>
+        <button type="button" class="tab" id="tab-vault" data-view="vault">
+          Vault <span class="count" id="vault-count">0</span>
+        </button>
+        <button type="button" class="tab" id="tab-watched" data-view="watched">
+          My watched <span class="count" id="watched-count">0</span>
+        </button>
+      </nav>
+
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">
+        <!-- moon (shown in light mode) -->
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <!-- sun (shown in dark mode) -->
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- ===== DISCOVER TAB: search + browse TMDB's whole catalog ===== -->
+    <section id="view-discover" class="view" aria-label="Discover">
+
+      <form id="search-form" class="search" role="search" autocomplete="off">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></g></svg>
+        <input id="search-input" type="search" placeholder="Search any movie…" aria-label="Search movies" maxlength="100">
+        <button type="submit" class="btn btn-solid">Search</button>
+      </form>
+
+      <div class="section-head discover-head">
+        <h2 id="results-title">Browse</h2>
+        <div class="chips" id="list-chips" role="group" aria-label="Movie lists">
+          <button type="button" class="chip is-active" data-list="trending">Trending</button>
+          <button type="button" class="chip" data-list="popular">Popular</button>
+          <button type="button" class="chip" data-list="top_rated">Top rated</button>
+          <button type="button" class="chip" data-list="now_playing">In theaters</button>
+          <button type="button" class="chip" data-list="upcoming">Upcoming</button>
+        </div>
+        <button type="button" class="link-btn" id="clear-search" hidden>Back to browsing</button>
+      </div>
+
+      <p id="results-status" class="status" role="status"></p>
+      <div id="results-grid" class="grid"></div>
+      <div class="load-more-wrap">
+        <button type="button" class="btn" id="load-more" hidden>Load more</button>
+      </div>
+    </section>
+
+    <!-- ===== VAULT TAB ===== -->
+    <section id="view-vault" class="view" aria-label="Vault" hidden>
+      <div class="section-head">
+        <h2>Your vault</h2>
+        <span class="muted small" id="vault-summary"></span>
+      </div>
+      <p class="vault-hint" id="vault-hint">Locked until you've watched it. Tap a poster to unlock it, then rate and review.</p>
+      <div id="vault-grid" class="grid"></div>
+      <p id="vault-empty" class="empty">Your vault is empty. Find movies in <a href="#discover">Discover</a> and add them.<br>New movies start locked until you've watched them.</p>
+    </section>
+
+    <!-- ===== MY WATCHED TAB ===== -->
+    <section id="view-watched" class="view" aria-label="My watched" hidden>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-label">Total watched</span>
+          <span class="stat-value" id="stat-total">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Average rating</span>
+          <span class="stat-value" id="stat-avg">—</span>
+          <span class="stat-sub" id="stat-avg-sub"></span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Top rated</span>
+          <span class="stat-value stat-value-text" id="stat-top">—</span>
+          <span class="stat-sub" id="stat-top-sub"></span>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>My watched</h2>
+        <label class="sort">
+          <span>Sort by</span>
+          <select id="sort-select">
+            <option value="recent">Most recent</option>
+            <option value="rating">Rating</option>
+            <option value="title">Title</option>
+          </select>
+        </label>
+      </div>
+
+      <ol id="watched-list" class="watched-list"></ol>
+      <p id="watched-empty" class="empty">Nothing here yet. Unlock a movie in your vault by marking it watched.</p>
+    </section>
+  </main>
+
+  <!-- ===== Footer / About ===== -->
+  <footer class="site-footer">
+    <div class="wrap">
+      <section class="about" aria-labelledby="about-title">
+        <h2 id="about-title">About</h2>
+        <p class="muted">FilmVault is a personal movie log. Your vault, ratings and reviews are saved in this browser only.</p>
+        <div class="tmdb-credit">
+          <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">
+            <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="The Movie Database (TMDB)" width="120" height="10">
+          </a>
+          <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        </div>
+      </section>
+    </div>
+  </footer>
+
+  <!-- ===== Dialog: "Have you watched it?" ===== -->
+  <dialog id="unlock-dialog" class="dialog dialog-small" aria-labelledby="unlock-title">
+    <form method="dialog" class="dialog-body">
+      <div class="unlock-poster poster is-locked" id="unlock-poster"></div>
+      <h3 id="unlock-title"></h3>
+      <p class="muted">Have you watched it?</p>
+      <div class="dialog-actions">
+        <button value="no" class="btn">Not yet</button>
+        <button value="yes" class="btn btn-solid">Yes, unlock</button>
+      </div>
+      <button type="button" class="link-btn small" id="unlock-remove">Remove from vault</button>
+    </form>
+  </dialog>
+
+  <!-- ===== Dialog: rate / review an unlocked movie ===== -->
+  <dialog id="movie-dialog" class="dialog" aria-labelledby="md-title">
+    <form method="dialog" class="dialog-body">
+      <div class="md-grid">
+        <div class="poster md-poster" id="md-poster"></div>
+        <div class="md-fields">
+          <h3 id="md-title"></h3>
+          <p class="muted small" id="md-meta"></p>
+
+          <div class="field">
+            <span class="field-label" id="rating-label">Your rating</span>
+            <div class="stars-row">
+              <div class="stars-input" id="md-stars" role="group" aria-labelledby="rating-label"></div>
+              <span class="muted small" id="md-rating-text"></span>
+              <button type="button" class="link-btn small" id="md-clear-rating" hidden>Clear</button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span class="field-label">Date watched</span>
+            <input type="date" id="md-date">
+          </label>
+
+          <label class="field">
+            <span class="field-label">Review</span>
+            <textarea id="md-review" rows="5" maxlength="5000" placeholder="What did you think?"></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="dialog-actions spread" id="md-actions">
+        <button type="button" class="link-btn small" id="md-remove">Remove from vault</button>
+        <div class="actions-right">
+          <button type="button" class="btn" id="md-relock">Re-lock</button>
+          <button type="button" class="btn" id="md-cancel">Cancel</button>
+          <button value="save" class="btn btn-solid" id="md-save">Save</button>
+        </div>
+      </div>
+
+      <!-- Shown instead of the buttons above when you try to close with unsaved changes -->
+      <div class="dialog-actions spread discard-bar" id="md-discard" hidden>
+        <span class="small">Discard your changes?</span>
+        <div class="actions-right">
+          <button type="button" class="btn" id="md-keep">Keep editing</button>
+          <button type="button" class="btn btn-solid" id="md-discard-yes">Discard</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Small message at the bottom of the screen ("Added to your vault", "Removed · Undo") -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button type="button" class="toast-action" id="toast-action" hidden></button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
